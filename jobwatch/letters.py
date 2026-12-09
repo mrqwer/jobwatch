@@ -51,6 +51,8 @@ Rules:
 4. Must contain at least one digit (the number from the story).
 5. Never use: {banned}. No lists of three adjectives, no long chains of dashes, no "I am writing to...".
 6. Sound like an engineer writing a quick message, not a cover letter.
+7. Copy the story's numbers and what they count exactly as the facts say (3,000 hand-labelled tenders stay
+   tenders, not "LLM outputs"). Add no claims the facts do not make: no "documented", "led", "owned the stack".
 Answer with the letter text only."""
 
 
@@ -93,6 +95,7 @@ def problems(letter: str) -> list[str]:
 
 def clean(text: str) -> str:
     text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)
+    text = text.replace("\u2011", "-").replace("\u2010", "-")  # non-breaking hyphens look odd in mail clients
     return text.strip().strip('"«»').strip()
 
 
@@ -135,7 +138,7 @@ async def write(v: db.Vacancy, http: httpx.AsyncClient | None = None) -> tuple[s
             for s in active:  # first slot that answers; a refusing one is skipped for this letter
                 try:
                     llm._count(s.name)
-                    answer = await llm.chat(http, s, system, ask, 2000, json_mode=False, temperature=0.7)
+                    answer = await llm.chat(http, s, system, ask, 2000, json_mode=False, temperature=0.4)
                     break
                 except llm.SlotError as e:
                     log.warning("%s: %s", s.name, e)
