@@ -143,6 +143,35 @@ telegram_channels:
   - Young_and_Yandex # ML-стажировки Яндекса
   - Machinelearning_Jobs # группа; без веб-превью, не проверена
   - datakzgroup # группа; без веб-превью, не проверена
+  # --- добавлены 2026-12-09, проверены по t.me/s/ (посты 04–09.12) ---
+  - remote_ai_jobs # Remote AI/ML/DS, англ., 100% remote
+  - opento_data # DS & ML за рубежом, remote/релокация
+  - runello_rus_prompt # AI/ML/LLM офферы, ~3/день, отклик через бота Runello
+  - ai_rabota # AI вакансии РФ; ~1/3 постов — реклама курсов
+  - datasciencejobs # DS/ML; часть постов — реклама
+  - llm_jobs # LLM-вакансии, редко, но точно в цель
+  - pypijob # Python/FastAPI, ~90% #remote
+  - pythonrabota # Python работа, HR-контакты
+  - remote_python_jobs # Remote Python, англ., вилки
+  - runello_rus_python # Python офферы, есть AI-агенты; отклик через бота
+  - forpython # Job for Python, AI-стартапы + KZ
+  - jobs404 # валютная удалёнка EU/worldwide
+  - opento_dev # Dev Jobs за рубежом, remote/релокация
+  - remoteit # Remote IT (Inflow): короткие посты-ссылки
+  - youritjob # Сербия + удалёнка, релокация
+  - remote_jobs_ru # удалёнка без РФ, маленький
+  - ml_jobs_kz # ML/LLM KZ/UZ с вилками (DSML.KZ)
+  - devkz_jobs # Dev KZ, Алматы/Астана
+  - it_jobs_kz # IT Jobs DSML.KZ, вилки
+  - phystechcareerchannel # Phystech.Career, редкие сильные вакансии
+
+# Автоотклик: на ✅ бот готовит письмо (сильные слоты llm.strong, факты — profile.md + facts.md, голос — voice.md)
+# и ждёт [Отправить]. Без нажатия ничего не уходит. Отправка — jobwatch/apply.py, переменные .env — README.
+apply:
+  daily_tg_cap: 10 # ЛС незнакомцам в день с твоего аккаунта; больше — риск PeerFlood (бан на ЛС). Лишние ждут завтра
+  send_window: "09:00-19:00" # когда уходят ЛС и email (одобренные вне окна ждут в очереди); follow-up тоже в окне
+  timezone: Asia/Almaty # в этом поясе считаются окно и «день» для лимита
+  followup_days: 5 # через сколько рабочих дней (пн–пт, без праздников) без follow-up предложить follow-up
 
 # LLM-оценка: каждая вакансия идёт к модели (профиль кандидата — profile.md рядом).
 # Слот = провайдер + модель со своими бесплатными лимитами. Слот без ключа в .env выключен.

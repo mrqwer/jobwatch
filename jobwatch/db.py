@@ -19,6 +19,18 @@ CREATE TABLE IF NOT EXISTS vacancies (
   UNIQUE (source, ext_id)
 );
 CREATE TABLE IF NOT EXISTS cursor (key TEXT PRIMARY KEY, value INTEGER);
+-- one letter per row; a follow-up is its own row (variant='followup') for the same vacancy.
+-- status: draft (waits for your tap) | needs_edit (the model failed the rules, write it yourself)
+--       | queued (you tapped Send, waits for the send window / daily cap) | sent | manual (you send it by hand)
+--       | skipped
+CREATE TABLE IF NOT EXISTS applications (
+  id INTEGER PRIMARY KEY,
+  vacancy_id INTEGER NOT NULL REFERENCES vacancies(id),
+  channel TEXT NOT NULL, contact TEXT, letter TEXT, variant TEXT,
+  status TEXT NOT NULL,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP, sent_at TEXT, followup_at TEXT
+);
+CREATE INDEX IF NOT EXISTS applications_vacancy ON applications (vacancy_id);
 """
 
 
@@ -176,3 +188,80 @@ def cursors(prefix: str) -> dict[str, int]:
     with conn() as c:
         rows = c.execute("SELECT key, value FROM cursor WHERE key LIKE ? ORDER BY key", (prefix + "%",)).fetchall()
     return {k[len(prefix):]: v for k, v in rows}
+
+
+# --- applications (apply.py, bot.py) ---
+
+@dataclass
+class Application:
+    id: int
+    vacancy_id: int
+    channel: str  # tg_dm | email | manual
+    contact: str  # @username, e-mail or the link to apply by hand
+    letter: str
+    variant: str  # which letter formula wrote it; "followup" for a follow-up
+    status: str
+    created_at: str = ""
+    sent_at: str | None = None  # UTC "YYYY-MM-DD HH:MM:SS"
+    followup_at: str | None = None  # when the follow-up draft was made
+
+
+def _app(r) -> "Application":
+    return Application(**{k: r[k] for k in Application.__dataclass_fields__})
+
+
+def add_application(vacancy_id: int, channel: str, contact: str, letter: str, variant: str, status: str) -> int:
+    with conn() as c:
+        return c.execute(
+            "INSERT INTO applications (vacancy_id, channel, contact, letter, variant, status) VALUES (?,?,?,?,?,?)",
+            (vacancy_id, channel, contact, letter, variant, status),
+        ).lastrowid
+
+
+def get_application(aid: int) -> Application | None:
+    with conn() as c:
+        r = c.execute("SELECT * FROM applications WHERE id=?", (aid,)).fetchone()
+    return _app(r) if r else None
+
+
+def applications_for(vacancy_id: int) -> list[Application]:
+    with conn() as c:
+        rows = c.execute("SELECT * FROM applications WHERE vacancy_id=? ORDER BY id", (vacancy_id,)).fetchall()
+    return [_app(r) for r in rows]
+
+
+def move_application(aid: int, status: str, only_from: tuple[str, ...], letter: str | None = None) -> bool:
+    """Atomic status change: False when the row is not in one of `only_from` (double tap, already sent)."""
+    with conn() as c:
+        cur = c.execute(
+            "UPDATE applications SET status=?, letter=COALESCE(?, letter),"
+            " sent_at=CASE WHEN ?='sent' THEN CURRENT_TIMESTAMP ELSE sent_at END"
+            f" WHERE id=? AND status IN ({','.join('?' * len(only_from))})",
+            (status, letter, status, aid, *only_from),
+        )
+        return cur.rowcount > 0
+
+
+def applications_by_status(status: str) -> list[Application]:
+    with conn() as c:
+        rows = c.execute("SELECT * FROM applications WHERE status=? ORDER BY id", (status,)).fetchall()
+    return [_app(r) for r in rows]
+
+
+def sent_since(channel: str, since_utc: str) -> int:
+    with conn() as c:
+        return c.execute(
+            "SELECT COUNT(*) FROM applications WHERE channel=? AND status='sent' AND sent_at >= ?", (channel, since_utc)
+        ).fetchone()[0]
+
+
+def mark_followed_up(aid: int) -> bool:
+    with conn() as c:
+        return c.execute(
+            "UPDATE applications SET followup_at=CURRENT_TIMESTAMP WHERE id=? AND followup_at IS NULL", (aid,)
+        ).rowcount > 0
+
+
+def application_counts() -> dict[str, int]:
+    with conn() as c:
+        return {r[0]: r[1] for r in c.execute("SELECT status, COUNT(*) FROM applications GROUP BY status")}

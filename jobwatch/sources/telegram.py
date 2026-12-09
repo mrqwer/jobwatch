@@ -7,10 +7,12 @@ List public channels/groups you are subscribed to (pick from them for config.yam
 """
 
 import asyncio
+import fcntl
 import logging
 import os
 import re
 from collections import Counter
+from contextlib import asynccontextmanager
 
 from telethon import TelegramClient
 from telethon.errors import RPCError
@@ -25,6 +27,27 @@ log = logging.getLogger(NAME)
 
 def _client() -> TelegramClient:
     return TelegramClient(SESSION, int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"])
+
+
+@asynccontextmanager
+async def session_lock(wait: float = 600):
+    """One user of the session file at a time: the collector reads channels, the bot (apply.py) sends DMs.
+    Two processes on one Telethon SQLite session -> "database is locked" or a duplicated auth key.
+    flock works across containers that mount the same data volume. Raises TimeoutError after `wait` seconds."""
+    os.makedirs(os.path.dirname(SESSION) or ".", exist_ok=True)
+    with open(SESSION + ".lock", "w") as f:
+        for _ in range(int(wait)):
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                await asyncio.sleep(1)
+        else:
+            raise TimeoutError("telegram session is busy")
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
 
 
 def enabled(cfg: dict) -> bool:
@@ -55,6 +78,11 @@ def title_of(text: str, boilerplate: frozenset = frozenset()) -> str:
 
 
 async def fetch(cfg: dict) -> list[Vacancy]:
+    async with session_lock():
+        return await _fetch(cfg)
+
+
+async def _fetch(cfg: dict) -> list[Vacancy]:
     out = []
     client = _client()
     await client.connect()

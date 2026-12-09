@@ -171,16 +171,16 @@ def parse(text: str, ids: list[int]) -> dict[int, dict]:
     return out
 
 
-async def ask(http: httpx.AsyncClient, s: Slot, vs: list[db.Vacancy]) -> dict[int, dict]:
-    prompt = PROMPT.format(profile=profile())
-    work = render(vs, s.max_chars)
+async def chat(http: httpx.AsyncClient, s: Slot, system: str, user: str, max_tokens: int,
+               json_mode: bool | None = None, temperature: float = 0) -> str:
+    """One chat completion on one slot -> the answer text. Also used by letters.py."""
     messages = (
-        [{"role": "system", "content": prompt}, {"role": "user", "content": work}]
+        [{"role": "system", "content": system}, {"role": "user", "content": user}]
         if s.system
-        else [{"role": "user", "content": f"{prompt}\n\n{work}"}]
+        else [{"role": "user", "content": f"{system}\n\n{user}"}]
     )
-    body = {"model": s.model, "messages": messages, "temperature": 0, "max_tokens": 1500 + 300 * len(vs), **s.extra}
-    if s.json:
+    body = {"model": s.model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens, **s.extra}
+    if s.json if json_mode is None else json_mode:
         body["response_format"] = {"type": "json_object"}
     try:
         r = await http.post(f"{s.url}/chat/completions", json=body, headers={"Authorization": f"Bearer {s.key}"})
@@ -189,7 +189,15 @@ async def ask(http: httpx.AsyncClient, s: Slot, vs: list[db.Vacancy]) -> dict[in
     if r.status_code != 200:
         raise SlotError(f"HTTP {r.status_code}: {r.text[:300]}", limit_wait(r))
     try:
-        return parse(r.json()["choices"][0]["message"]["content"], [v.id for v in vs])
+        return r.json()["choices"][0]["message"]["content"] or ""
+    except (ValueError, KeyError, IndexError, TypeError) as e:
+        raise SlotError(f"bad answer: {e}", 30)
+
+
+async def ask(http: httpx.AsyncClient, s: Slot, vs: list[db.Vacancy]) -> dict[int, dict]:
+    text = await chat(http, s, PROMPT.format(profile=profile()), render(vs, s.max_chars), 1500 + 300 * len(vs))
+    try:
+        return parse(text, [v.id for v in vs])
     except (ValueError, KeyError, IndexError, TypeError) as e:
         raise SlotError(f"bad answer: {e}", 30)
 

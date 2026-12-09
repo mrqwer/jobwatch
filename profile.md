@@ -8,11 +8,14 @@
 - Python backend (основное): FastAPI, async SQLAlchemy, Django REST Framework, Celery, WebSocket.
   Платформа экзаменов и собеседований (~10 сервисов), маркетплейс стройрынка (основной backend),
   государственная платформа данных нефтегаза РК (Data Management System, микросервисы на FastAPI).
-- Go: поддержка продакшн-сервисов, свой веб-сервис на Go.
-- ML / LLM: NLP-пайплайны на моделях LLaMA, векторный поиск в Zilliz, distributed fine-tuning на Dask,
-  отдача моделей через backend API; TensorFlow. Сейчас целенаправленно качаю RAG и агентов.
+- Go: в проде — WebSocket-шлюз на Redis Streams, биллинг с эквайрингом (идемпотентные платежи, вебхуки).
+- LLM в проде (TenderTap, 2026): structured output, e5 + pgvector, LLM-судья, свой бенчмарк на 3 000 лотов (evals),
+  self-hosted Qwen 27B на SGLang (LLM serving на своём GPU), очереди RabbitMQ. LLM-пайплайны без фреймворков.
+- ML / LLM ранее: NLP-пайплайны на моделях LLaMA, векторный поиск в Zilliz, distributed fine-tuning на Dask,
+  отдача моделей через backend API; TensorFlow. Сейчас целенаправленно качаю агентов (LangGraph) и K8s.
+- Observability: Prometheus, Loki, Tempo, Grafana (сам поднимал); нагрузочное тестирование k6.
 - Данные и инфраструктура: PostgreSQL, Redis, ClickHouse, MongoDB, RabbitMQ, Docker, Nginx, MinIO, Linux, GitLab CI.
-- Образование: бакалавр «Анализ больших данных», Astana IT University (2024).
+- Образование: неоконченное высшее, «Анализ больших данных», Astana IT University.
 
 ## Что ищу (по убыванию)
 1. LLM / AI Engineer: RAG, агенты, интеграция LLM в продукт, evals — главная цель.

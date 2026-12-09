@@ -29,6 +29,7 @@ def test_fetch_uses_real_telethon_api(tmp_path, monkeypatch):
 
     client.get_messages.side_effect = get_messages
     monkeypatch.setattr(telegram, "_client", lambda: client)
+    monkeypatch.setattr(telegram, "SESSION", str(tmp_path / "tg"))  # the session lock file goes next to it
     real_sleep = asyncio.sleep
     monkeypatch.setattr(telegram.asyncio, "sleep", lambda s: real_sleep(0))
 
