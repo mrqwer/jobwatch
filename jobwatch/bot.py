@@ -137,6 +137,9 @@ def app_text(a: db.Application, note: str = "") -> str:
     kind = " (follow-up)" if a.variant == "followup" else ""
     head = (f"✉️ письмо #{a.id}{kind} · {CHANNEL.get(a.channel, a.channel)} → {html.escape(a.contact or '?')}\n"
             f"<b>{html.escape(v.title if v else '?')}</b> — <a href=\"{html.escape(v.url if v else '')}\">вакансия</a>")
+    if v and a.channel != "manual":
+        cv = apply.cv_file(v)
+        head += f"\n📎 CV: {html.escape(os.path.basename(cv)) if cv else '⚠️ не найден (CV_PATH)'}"
     body = html.escape(a.letter) if a.letter else "<i>(пусто)</i>"
     return f"{head}\n\n{body}\n\n<i>{len(a.letter or '')} знаков</i>" + (f"\n{note}" if note else "")
 

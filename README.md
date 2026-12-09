@@ -66,7 +66,7 @@ WHERE status = 'yes' ORDER BY decided_at DESC;
 - Лог — таблица `applications` (status: draft / needs_edit / queued / sent / manual / skipped, variant, sent_at, followup_at).
   Счётчики — в `/stats`.
 - Нужно в `.env` (значения — свои): `TG_API_ID`, `TG_API_HASH` (+ залогиненная сессия, см. выше) для ЛС;
-  `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `CV_PATH` для email (CV положи в `data/`, в контейнере это `/data/...`).
+  `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `CV_PATH` для email и ЛС. Можно шаблон с `{cv}` (Backend/AIML/Go/Generalist — выбирает скорер) и `{lang}` (en/ru): `/data/cv/Yerkebulan_Akbay_{cv}_CV_{lang}.pdf`; нет нужного файла → английский, затем Generalist.
   Не настроен отправитель → письмо этого канала отдаётся «вручную». Нет ключей сильных слотов → черновик пустой, пишешь сам.
 
 ## Как не потерять нужное

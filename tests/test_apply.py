@@ -176,10 +176,10 @@ def test_pump_respects_cap_and_logs(tmp_path, monkeypatch):
     vid = _db(tmp_path, monkeypatch)
     sent, notes = [], []
 
-    async def fake_tg(user, text):
+    async def fake_tg(user, text, cv=None):
         sent.append(("tg", user))
 
-    async def fake_mail(to, subj, text):
+    async def fake_mail(to, subj, text, cv):
         sent.append(("mail", to, subj))
 
     async def notify(a, text):
@@ -187,6 +187,7 @@ def test_pump_respects_cap_and_logs(tmp_path, monkeypatch):
 
     monkeypatch.setattr(apply, "send_tg", fake_tg)
     monkeypatch.setattr(apply, "send_email", fake_mail)
+    monkeypatch.setattr(apply, "cv_file", lambda v: "/data/cv.pdf")
     monkeypatch.setattr(apply, "now_local", lambda s, now=None: at(12))
     cfg = {"apply": {"daily_tg_cap": 1}}
     a1, a2, m = (db.add_application(vid, ch, c, "текст 3?", "v", "queued")
@@ -212,13 +213,14 @@ def test_pump_respects_cap_and_logs(tmp_path, monkeypatch):
 def test_failed_send_goes_back_to_draft(tmp_path, monkeypatch):
     vid = _db(tmp_path, monkeypatch)
 
-    async def broken(to, subj, text):
+    async def broken(to, subj, text, cv):
         raise OSError("smtp down")
 
     async def notify(a, text):
         pass
 
     monkeypatch.setattr(apply, "send_email", broken)
+    monkeypatch.setattr(apply, "cv_file", lambda v: "/data/cv.pdf")
     monkeypatch.setattr(apply, "now_local", lambda s, now=None: at(12))
     aid = db.add_application(vid, "email", "hr@x.io", "текст 3?", "v", "queued")
     asyncio.run(apply.pump(notify, {}))
@@ -258,3 +260,17 @@ def test_send_tg_uses_real_telethon_api(tmp_path, monkeypatch):
     asyncio.run(apply.send_tg("@hr_anna", "my_text *as is* 3?"))
     client.send_message.assert_called_once_with("@hr_anna", "my_text *as is* 3?", parse_mode=None)
     client.disconnect.assert_called_once()
+
+
+def test_cv_file_picks_scorer_variant_and_falls_back(tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace
+    from jobwatch import apply
+    for name in ("Go_CV_en", "Generalist_CV_en", "Generalist_CV_ru"):
+        (tmp_path / f"cv_{name}.pdf").write_bytes(b"%PDF")
+    monkeypatch.setenv("CV_PATH", str(tmp_path / "cv_{cv}_CV_{lang}.pdf"))
+    v = lambda cv, text: SimpleNamespace(llm=json.dumps({"cv": cv}), text=text, title="t")
+    assert apply.cv_file(v("Go", "Senior Go developer, remote")).endswith("cv_Go_CV_en.pdf")
+    assert apply.cv_file(v("Go", "Ищем Go-разработчика в команду")).endswith("cv_Go_CV_en.pdf")  # no ru Go -> en
+    assert apply.cv_file(v("AIML", "Ищем ML-инженера в команду")).endswith("cv_Generalist_CV_ru.pdf")
+    assert apply.cv_file(v("weird", "Python dev")).endswith("cv_Generalist_CV_en.pdf")

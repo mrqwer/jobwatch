@@ -9,6 +9,7 @@ what the rules allow right now (config.yaml -> apply):
 """
 
 import asyncio
+import json
 import logging
 import mimetypes
 import os
@@ -69,6 +70,26 @@ def ready(channel: str, cfg: dict | None = None) -> bool:
     return False
 
 
+CV_KINDS = ("Backend", "AIML", "Go", "Generalist")  # the scorer's `cv` field picks one per vacancy
+
+
+def cv_file(v: db.Vacancy) -> str | None:
+    """CV_PATH may contain {cv} and {lang}, e.g. /data/cv/Yerkebulan_Akbay_{cv}_CV_{lang}.pdf.
+    Tries the scorer's pick in the vacancy language, then English, then Generalist. A plain path just works."""
+    tpl = os.environ.get("CV_PATH", "")
+    try:
+        pick = json.loads(v.llm or "{}").get("cv")
+    except ValueError:
+        pick = None
+    pick = pick if pick in CV_KINDS else "Generalist"
+    lang = letters.language(v.text or v.title)
+    for c, l in ((pick, lang), (pick, "en"), ("Generalist", lang), ("Generalist", "en")):
+        path = tpl.format(cv=c, lang=l) if tpl else ""
+        if path and os.path.exists(path):
+            return path
+    return None
+
+
 def working_days(start: date, end: date) -> int:
     """Mon-Fri days after `start` up to and including `end`. Public holidays are not known."""
     n, d = 0, start
@@ -105,7 +126,7 @@ def subject(v: db.Vacancy, followup: bool) -> str:
 
 # --- senders ---
 
-async def send_tg(username: str, text: str):
+async def send_tg(username: str, text: str, cv: str | None = None):
     async with telegram.session_lock(wait=300):
         client = telegram._client()
         await client.connect()
@@ -113,15 +134,16 @@ async def send_tg(username: str, text: str):
             if not await client.is_user_authorized():
                 raise RuntimeError("telegram session is not authorized")
             await client.send_message(username, text, parse_mode=None)  # as typed: no markdown eating "_" / "*"
+            if cv:
+                await client.send_file(username, cv)
         finally:
             await client.disconnect()
 
 
-def _send_email(to: str, subj: str, text: str):
+def _send_email(to: str, subj: str, text: str, path: str):
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = os.environ["SMTP_USER"], to, subj
     msg.set_content(text)
-    path = os.environ["CV_PATH"]
     with open(path, "rb") as f:  # no CV file -> the letter does not go out half-made
         maintype, subtype = (mimetypes.guess_type(path)[0] or "application/pdf").split("/")
         msg.add_attachment(f.read(), maintype=maintype, subtype=subtype, filename=os.path.basename(path))
@@ -138,8 +160,8 @@ def _send_email(to: str, subj: str, text: str):
             smtp.send_message(msg)
 
 
-async def send_email(to: str, subj: str, text: str):
-    await asyncio.to_thread(_send_email, to, subj, text)
+async def send_email(to: str, subj: str, text: str, path: str):
+    await asyncio.to_thread(_send_email, to, subj, text, path)
 
 
 def _is_flood(e: Exception) -> bool:
@@ -167,9 +189,12 @@ async def pump(notify, cfg: dict | None = None) -> int:
                 if a.channel == "tg_dm":
                     tg_done = True
                     db.cursor_set("apply:tg_last", int(time.time()))
-                    await send_tg(a.contact, a.letter)
+                    await send_tg(a.contact, a.letter, None if a.variant == "followup" else cv_file(v))
                 elif a.channel == "email":
-                    await send_email(a.contact, subject(v, a.variant == "followup"), a.letter)
+                    cv = cv_file(v)
+                    if not cv:  # no CV file -> the letter does not go out half-made
+                        raise FileNotFoundError(f"no CV for CV_PATH={os.environ.get('CV_PATH')}")
+                    await send_email(a.contact, subject(v, a.variant == "followup"), a.letter, cv)
                 else:  # manual rows are never queued; be safe
                     db.move_application(a.id, "manual", ("queued",))
                     continue
