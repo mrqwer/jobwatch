@@ -89,8 +89,11 @@ async def on_delivery(msg: aio_pika.abc.AbstractIncomingMessage):
         await msg.ack()
         return
     pending[vid] = msg
+    if db.cursor_get(f"card:{vid}"):  # re-delivery after a restart: the card with buttons is already in the chat
+        return
     try:
-        await bot.send_message(OWNER, card(v), reply_markup=keyboard(vid), disable_web_page_preview=True)
+        sent = await bot.send_message(OWNER, card(v), reply_markup=keyboard(vid), disable_web_page_preview=True)
+        db.cursor_set(f"card:{vid}", sent.message_id)
     except Exception:
         log.exception("send failed, requeue")
         pending.pop(vid, None)
@@ -356,6 +359,22 @@ async def promote(m: Message, command):
         await m.answer("нет такой отсеянной")
 
 
+async def resume_drafts():
+    """✅ pressed but the draft died with a restart (the LLM call runs in the background): draft it now.
+    Only ✅ made after auto-apply was switched on, so old likes do not flood the chat."""
+    since = db.cursor_get("apply:since")
+    if since is None:
+        db.cursor_set("apply:since", int(time.time()))
+        return
+    with db.conn() as c:
+        ids = [r[0] for r in c.execute(
+            "SELECT id FROM vacancies WHERE status='yes' AND decided_at >= datetime(?, 'unixepoch')"
+            " AND id NOT IN (SELECT vacancy_id FROM applications) ORDER BY decided_at", (since,))]
+    for vid in ids:
+        log.info("resuming draft for #%d", vid)
+        await draft_for(vid)
+
+
 async def main():
     global channel
     db.init()
@@ -364,7 +383,8 @@ async def main():
     await channel.set_qos(prefetch_count=1)  # <- the whole "one at a time" mechanism
     queue = await mq.declare(channel)
     await queue.consume(on_delivery)
-    background.update({asyncio.create_task(pump_loop()), asyncio.create_task(followup_loop())})
+    background.update({asyncio.create_task(pump_loop()), asyncio.create_task(followup_loop()),
+                       asyncio.create_task(resume_drafts())})
     await dp.start_polling(bot)
 
 

@@ -114,10 +114,12 @@ def prompt(v: db.Vacancy) -> tuple[str, str]:
 
 
 def strong_slots(cfg: dict) -> list[llm.Slot]:
-    """The strong slots that have a key and are not asleep after a rate limit (the scorer stores that)."""
-    strong = set(cfg.get("llm", {}).get("strong", []))
+    """Models for letters, in the order of llm.letters (falls back to llm.strong), with a key and not asleep."""
+    llm_cfg = cfg.get("llm", {})
+    order = llm_cfg.get("letters") or llm_cfg.get("strong", [])
     asleep = db.cursors("llm_until:")
-    return [s for s in llm.slots(cfg) if llm._base(s.name) in strong and asleep.get(s.name, 0) < time.time()]
+    ok = [s for s in llm.slots(cfg) if llm._base(s.name) in order and asleep.get(s.name, 0) < time.time()]
+    return sorted(ok, key=lambda s: order.index(llm._base(s.name)))
 
 
 async def write(v: db.Vacancy, http: httpx.AsyncClient | None = None) -> tuple[str, list[str]]:

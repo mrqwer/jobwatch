@@ -275,3 +275,17 @@ def test_cv_file_picks_scorer_variant_and_falls_back(tmp_path, monkeypatch):
     assert apply.cv_file(v("AIML", "Ищем ML-инженера в команду")).endswith("cv_Generalist_CV_ru.pdf")
     assert apply.cv_file(v("Go|Backend", "Go dev, remote")).endswith("cv_Go_CV_en.pdf")
     assert apply.cv_file(v("weird", "Python dev")).endswith("cv_Generalist_CV_en.pdf")
+
+
+def test_letter_models_follow_llm_letters_order(tmp_path, monkeypatch):
+    _db(tmp_path, monkeypatch)
+    from jobwatch import letters
+    for k in ("GEMINI_API_KEY", "GROQ_API_KEY", "CEREBRAS_API_KEY"):
+        monkeypatch.setenv(k, "x")
+    slot = lambda n, k: {"name": n, "url": "http://x", "key": k, "model": n}
+    cfg = {"llm": {"strong": ["cerebras", "groq"], "letters": ["gemini-flash", "groq", "cerebras"],
+                   "slots": [slot("cerebras", "CEREBRAS_API_KEY"), slot("groq", "GROQ_API_KEY"),
+                             slot("gemini-flash", "GEMINI_API_KEY")]}}
+    assert [s.name for s in letters.strong_slots(cfg)] == ["gemini-flash", "groq", "cerebras"]
+    del cfg["llm"]["letters"]  # no list -> the strong slots
+    assert [s.name for s in letters.strong_slots(cfg)] == ["cerebras", "groq"]
