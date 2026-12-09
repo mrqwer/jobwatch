@@ -184,7 +184,8 @@ async def notify(a: db.Application, text: str):
 
 def manual_text(a: db.Application) -> str:
     v = db.get(a.vacancy_id)
-    return (f"🖐 письмо #{a.id}: отправь сам → {html.escape(a.contact or '')}\n"
+    return (f"📥 письмо #{a.id} в очереди на подачу: запусти /apply в Claude Code (Djinni, hh — подаст сам)\n"
+            f"или отправь сам → {html.escape(a.contact or '')}\n"
             f"вакансия: {html.escape(v.url if v else '')}\n\n<code>{html.escape(a.letter)}</code>")
 
 
