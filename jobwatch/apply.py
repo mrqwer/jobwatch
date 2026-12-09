@@ -78,7 +78,7 @@ def cv_file(v: db.Vacancy) -> str | None:
     Tries the scorer's pick in the vacancy language, then English, then Generalist. A plain path just works."""
     tpl = os.environ.get("CV_PATH", "")
     try:
-        pick = json.loads(v.llm or "{}").get("cv")
+        pick = (json.loads(v.llm or "{}").get("cv") or "").split("|")[0]  # the model sometimes answers "AIML|Backend"
     except ValueError:
         pick = None
     pick = pick if pick in CV_KINDS else "Generalist"

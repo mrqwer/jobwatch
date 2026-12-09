@@ -273,4 +273,5 @@ def test_cv_file_picks_scorer_variant_and_falls_back(tmp_path, monkeypatch):
     assert apply.cv_file(v("Go", "Senior Go developer, remote")).endswith("cv_Go_CV_en.pdf")
     assert apply.cv_file(v("Go", "Ищем Go-разработчика в команду")).endswith("cv_Go_CV_en.pdf")  # no ru Go -> en
     assert apply.cv_file(v("AIML", "Ищем ML-инженера в команду")).endswith("cv_Generalist_CV_ru.pdf")
+    assert apply.cv_file(v("Go|Backend", "Go dev, remote")).endswith("cv_Go_CV_en.pdf")
     assert apply.cv_file(v("weird", "Python dev")).endswith("cv_Generalist_CV_en.pdf")
