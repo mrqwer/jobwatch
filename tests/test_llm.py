@@ -153,3 +153,11 @@ def test_redo_rejudges_a_fit_row(tmp_path, monkeypatch):
     v = db.get(vid)
     assert (v.llm_verdict, v.status, json.loads(v.llm)["model"]) == ("no", "skipped", "s")
     assert v.found_at  # SQLite filled it; the bot's age filter reads it
+
+
+def test_region_raises_priority_below_hand_promoted():
+    from jobwatch import mq
+    assert mq.priority({"verdict": "fit", "region": "kz"}) > mq.priority({"verdict": "fit", "region": "cis_remote"}) \
+        > mq.priority({"verdict": "fit", "region": "relocation"}) > mq.priority({"verdict": "fit"})
+    assert mq.priority({"verdict": "maybe", "region": "kz"}) < mq.priority({"verdict": "fit", "region": "other"})
+    assert mq.priority({"verdict": "fit", "region": "kz"}) < mq.MAX_PRIORITY

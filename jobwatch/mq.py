@@ -6,6 +6,12 @@ QUEUE = "vacancies"
 # Changing it needs the queue rebuilt: python -m jobwatch.requeue
 MAX_PRIORITY = 50
 VERDICT_PRIORITY = {"fit": 40, "maybe": 20}  # LLM verdict -> bot queue priority
+REGION_BONUS = {"kz": 9, "cis_remote": 6, "relocation": 3}  # fit+kz 49 < MAX_PRIORITY (hand-promoted stays on top)
+
+
+def priority(answer: dict) -> int:
+    """Bot queue priority from the LLM answer: verdict first, then where he would work."""
+    return VERDICT_PRIORITY[answer["verdict"]] + REGION_BONUS.get(answer.get("region", ""), 0)
 
 # vacancies waiting for the LLM; new ones go before the backlog
 LLM_QUEUE = "llm"

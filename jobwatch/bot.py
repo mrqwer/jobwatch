@@ -32,6 +32,7 @@ channel: aio_pika.abc.AbstractChannel
 
 
 MARK = {"fit": "🟢 подходит", "maybe": "🟡 возможно"}
+REGION = {"kz": "🇰🇿 Казахстан", "cis_remote": "🌐 удалёнка из КЗ", "relocation": "✈️ релокация+виза"}
 
 
 def card(v: db.Vacancy) -> str:
@@ -40,7 +41,8 @@ def card(v: db.Vacancy) -> str:
         a = json.loads(v.llm)
         meta = " · ".join(x for x in (v.company, v.source, v.salary) if x)
         tags = " · ".join(x for x in (MARK.get(a["verdict"], a["verdict"]), f"CV {a.get('cv', '?')}",
-                                       a.get("level", ""), a.get("work", "")) if x and x != "unknown")
+                                       REGION.get(a.get("region", ""), ""), a.get("level", ""), a.get("work", ""))
+                         if x and x != "unknown")
         body = "\n".join(x for x in (tags, a.get("summary", ""), a.get("why", "") and f"почему: {a['why']}",
                                       a.get("missing", "") and f"не хватает: {a['missing']}") if x)
     else:

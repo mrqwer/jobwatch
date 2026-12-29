@@ -8,6 +8,7 @@ Run by hand after changing queue arguments (MAX_PRIORITY), with bot and collecto
 """
 
 import asyncio
+import json
 
 import aio_pika
 
@@ -15,18 +16,18 @@ from . import config, db, mq
 
 
 async def publish_all(channel) -> int:
-    """Queued rows to the bot (priority from the LLM verdict, else the keyword score), pending rows to the LLM."""
+    """Queued rows to the bot (priority from the LLM answer, else the keyword score), pending rows to the LLM."""
     with db.conn() as c:
         rows = c.execute(
-            "SELECT id, status, CASE llm_verdict WHEN 'fit' THEN ? WHEN 'maybe' THEN ? ELSE score END"
-            " FROM vacancies WHERE status IN ('queued','pending')",
-            (mq.VERDICT_PRIORITY["fit"], mq.VERDICT_PRIORITY["maybe"]),
+            "SELECT id, status, llm_verdict, llm, score FROM vacancies WHERE status IN ('queued','pending')"
         ).fetchall()
-    for vid, status, priority in rows:
+    for vid, status, verdict, answer, score in rows:
         if status == "pending":
             await mq.publish(channel, vid, mq.LLM_NEW, queue=mq.LLM_QUEUE)
+        elif verdict in mq.VERDICT_PRIORITY:
+            await mq.publish(channel, vid, mq.priority({**json.loads(answer or "{}"), "verdict": verdict}))
         else:
-            await mq.publish(channel, vid, priority)
+            await mq.publish(channel, vid, score)
     return len(rows)
 
 

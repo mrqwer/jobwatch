@@ -44,9 +44,10 @@ Judge by the whole text, not by keywords: "Data Analyst, Python is a plus" is no
 Answer with JSON only, one item per vacancy, same ids:
 {{"results": [{{"id": 123, "verdict": "fit|maybe|no", "summary": "...", "why": "...", "missing": "...",
 "level": "junior|middle|senior|lead|unknown", "work": "remote|relocation|office|hybrid|unknown",
-"cv": "Backend|AIML|Go|Generalist"}}]}}
+"cv": "Backend|AIML|Go|Generalist", "region": "kz|cis_remote|relocation|other"}}]}}
 summary: what the job is, one short line in Russian. why: the reason for the verdict, one short line in Russian.
-missing: requirements he does not have, short, in Russian, "" if none. cv: which of his CV variants fits best."""
+missing: requirements he does not have, short, in Russian, "" if none. cv: which of his CV variants fits best.
+region: where and how he would work, by the profile's "Условия" section."""
 
 
 @dataclass
@@ -200,7 +201,7 @@ async def apply(channel, v: db.Vacancy, answer: dict, slot: str):
     status = "queued" if verdict in mq.VERDICT_PRIORITY else "skipped"
     stored = db.set_llm(v.id, verdict, json.dumps(answer, ensure_ascii=False), status)
     if stored and status == "queued" and v.status != "queued":  # an already queued row is in the bot queue
-        await mq.publish(channel, v.id, mq.VERDICT_PRIORITY[verdict])
+        await mq.publish(channel, v.id, mq.priority(answer))
 
 
 async def worker(s: Slot, inbox: asyncio.Queue, http: httpx.AsyncClient, channel, tries: dict[int, int],
