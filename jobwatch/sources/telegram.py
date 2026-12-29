@@ -74,7 +74,9 @@ async def fetch(cfg: dict) -> list[Vacancy]:
             except (ValueError, RPCError) as e:  # renamed / deleted / private: skip it, keep the others
                 log.warning("channel @%s skipped: %s", ch, e)
                 continue
-            texts = [(m, (m.message or "").strip()) for m in msgs]
+            # link targets hidden behind words ("Откликнуться") go to the text too: the bot needs hh ids
+            texts = [(m, "\n".join([(m.message or "").strip()] + [e.url for e in m.entities or [] if getattr(e, "url", None)]))
+                     for m in msgs]
             texts = [(m, t) for m, t in texts if len(t) >= 40]  # reactions, "thanks", pictures without text
             # a channel's header, not a title: first line shared by 3+ posts of this batch,
             # or a title already used 2+ times for this channel (small batches can't show it)

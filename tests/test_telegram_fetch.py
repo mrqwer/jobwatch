@@ -23,8 +23,8 @@ def test_fetch_uses_real_telethon_api(tmp_path, monkeypatch):
         if ch == "gone":
             raise ValueError('No user has "gone" as username')  # what Telethon raises for a renamed channel
         return [
-            SimpleNamespace(id=5, message="#jobs\nSenior Python Developer\nУдалённо, FastAPI, PostgreSQL, RabbitMQ"),
-            SimpleNamespace(id=6, message="👍"),
+            SimpleNamespace(id=5, message="#jobs\nSenior Python Developer\nУдалённо, FastAPI, PostgreSQL, RabbitMQ", entities=None),
+            SimpleNamespace(id=6, message="👍", entities=None),
         ]
 
     client.get_messages.side_effect = get_messages

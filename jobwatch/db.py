@@ -8,7 +8,7 @@ from dataclasses import dataclass
 DB_PATH = os.environ.get("DB_PATH", "data/jobwatch.db")
 
 # status: pending (waiting for the LLM verdict) | queued (in RabbitMQ, waiting for your verdict)
-#       | skipped (LLM said no / below threshold) | yes | no | dup
+#       | skipped (LLM said no / below threshold) | yes | no | dup (copy, or you already applied on hh)
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS vacancies (
   id INTEGER PRIMARY KEY,
@@ -19,7 +19,10 @@ CREATE TABLE IF NOT EXISTS vacancies (
   UNIQUE (source, ext_id)
 );
 CREATE TABLE IF NOT EXISTS cursor (key TEXT PRIMARY KEY, value INTEGER);
+CREATE TABLE IF NOT EXISTS applied (hh_id TEXT PRIMARY KEY);
 """
+
+HH_ID = re.compile(r"hh\.(?:ru|kz)/vacancy/(\d+)")
 
 
 @dataclass
@@ -176,3 +179,19 @@ def cursors(prefix: str) -> dict[str, int]:
     with conn() as c:
         rows = c.execute("SELECT key, value FROM cursor WHERE key LIKE ? ORDER BY key", (prefix + "%",)).fetchall()
     return {k[len(prefix):]: v for k, v in rows}
+
+
+def add_applied(hh_ids: list[str]) -> int:
+    """hh vacancies you applied to outside the bot (hh does not show your applications to an app token)."""
+    with conn() as c:
+        return c.executemany("INSERT OR IGNORE INTO applied (hh_id) VALUES (?)", [(i,) for i in hh_ids]).rowcount
+
+
+def already_applied(v: "Vacancy") -> bool:
+    """An hh vacancy, or a Telegram post linking to one, that is in the applied list."""
+    ids = HH_ID.findall(f"{v.url}\n{v.text}")
+    if not ids:
+        return False
+    with conn() as c:
+        q = f"SELECT 1 FROM applied WHERE hh_id IN ({','.join('?' * len(ids))})"
+        return c.execute(q, ids).fetchone() is not None

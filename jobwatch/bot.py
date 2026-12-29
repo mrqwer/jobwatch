@@ -6,6 +6,7 @@ import html
 import json
 import logging
 import os
+import re
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -84,6 +85,10 @@ async def on_delivery(msg: aio_pika.abc.AbstractIncomingMessage):
     if v.found_at < too_old():  # stays "queued" in the DB, just not shown
         await msg.ack()
         return
+    if db.already_applied(v):  # you applied on hh directly, the bot never saw it
+        db.set_status(vid, "dup")
+        await msg.ack()
+        return
     pending[vid] = msg
     try:
         await bot.send_message(OWNER, card(v), reply_markup=keyboard(vid), disable_web_page_preview=True)
@@ -115,7 +120,8 @@ async def help_(m: Message):
         "/liked — последние ✅\n"
         "/unlike &lt;id&gt; [id …] — убрать из ✅ (в отсеянные)\n"
         "/skipped — отсеянные по порогу, лучшие сверху (проверка фильтра)\n"
-        "/promote &lt;id&gt; — вернуть отсеянную в очередь"
+        "/promote &lt;id&gt; — вернуть отсеянную в очередь\n"
+        "/applied &lt;ссылки или id hh&gt; — уже откликнулся на hh, такие карточки не показывать"
     )
 
 
@@ -167,6 +173,16 @@ async def unlike(m: Message, command):
     if missed:
         text += f"\nне в ✅: {', '.join(f'#{i}' for i in missed)}"
     await m.answer(text)
+
+
+@dp.message(Command("applied"))
+async def applied(m: Message, command):
+    args = command.args or ""
+    ids = db.HH_ID.findall(args) + re.findall(r"(?<![/\d])\d{8,10}(?!\d)", db.HH_ID.sub(" ", args))
+    if not ids:
+        await m.answer("/applied &lt;ссылки или id вакансий hh&gt;")
+        return
+    await m.answer(f"запомнил {db.add_applied(ids)} новых из {len(set(ids))}")
 
 
 @dp.message(Command("promote"))

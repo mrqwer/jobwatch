@@ -102,7 +102,6 @@ boards:
   - jobspresso # remote
   - nodesk # remote
   - hn # Hacker News "Who is hiring?" — сильные компании, remote и релокация
-  - arbeitnow # Европа, в основном Германия (релокация)
   - landingjobs # Португалия / Европа, флаг relocation paid
   - getmatch # RU IT-рынок, remote и релокация
   - djinni # Python-вакансии, в основном remote (украинский рынок)

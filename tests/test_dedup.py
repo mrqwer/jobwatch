@@ -39,3 +39,19 @@ def test_same_post_in_two_channels_is_one_vacancy(tmp_path, monkeypatch):
     n2 = Vacancy("landingjobs", "2", "Senior Data Engineer", "l2", "", text="Porto")
     assert db.add(n1, 7, "queued") is not None
     assert db.add(n2, 7, "queued") is not None
+
+
+def test_applied_on_hh_hides_the_vacancy_and_its_telegram_repost(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
+    from jobwatch import db
+
+    importlib.reload(db)
+    db.init()
+    assert db.add_applied(["140355088"]) == 1
+    assert db.add_applied(["140355088"]) == 0  # already known
+    hh = Vacancy("hh", "140355088", "Senior AI Engineer", "https://hh.ru/vacancy/140355088?tech_source=api")
+    post = Vacancy("telegram", "ai_rabota:1388", "At Prof", "https://t.me/ai_rabota/1388",
+                   text="Senior AI Engineer\nОткликнуться\nhttps://hh.ru/vacancy/140355088")
+    other = Vacancy("hh", "141143836", "FDE", "https://hh.ru/vacancy/141143836")
+    assert db.already_applied(hh) and db.already_applied(post)
+    assert not db.already_applied(other)
