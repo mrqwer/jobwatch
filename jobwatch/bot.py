@@ -17,6 +17,7 @@ from aiogram.filters import Command
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from . import config, db, mq
+from .sources.boards import BOARDS
 
 log = logging.getLogger("bot")
 OWNER = int(os.environ.get("OWNER_CHAT_ID", "0"))
@@ -83,6 +84,10 @@ async def on_delivery(msg: aio_pika.abc.AbstractIncomingMessage):
         await msg.ack()
         return
     if v.found_at < too_old():  # stays "queued" in the DB, just not shown
+        await msg.ack()
+        return
+    if v.source in {b.NAME for b in BOARDS} - set(config.load().get("boards", [])):  # board switched off later
+        db.set_status(vid, "skipped")
         await msg.ack()
         return
     if db.already_applied(v):  # you applied on hh directly, the bot never saw it
